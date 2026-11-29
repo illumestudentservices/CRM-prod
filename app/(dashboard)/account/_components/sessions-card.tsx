@@ -106,14 +106,16 @@ export function SessionsCard() {
             className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-800"
           >
             <div className="min-w-0">
-              <p className="text-sm font-medium flex items-center gap-2">
+              {/* div, not p: the Badge renders a <div>, which is invalid inside
+                  a <p> and triggers a React hydration error. */}
+              <div className="text-sm font-medium flex items-center gap-2">
                 <span className="truncate">{s.label}</span>
                 {s.current && (
                   <Badge variant="secondary" className="text-[10px] bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">
                     This device
                   </Badge>
                 )}
-              </p>
+              </div>
               <p className="text-xs text-muted-foreground">
                 {s.ipAddress ? `${s.ipAddress} · ` : ""}Signed in {when(s.createdAt)}
               </p>

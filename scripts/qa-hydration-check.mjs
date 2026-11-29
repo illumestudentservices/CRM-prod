@@ -1,0 +1,14 @@
+import { chromium } from "playwright";
+import { BASE, createAndLogin, destroyUser, db } from "./qa-lib.mjs";
+const u = await createAndLogin({ role: "ICR", withEmployee: true });
+const warnings = [];
+const b = await chromium.launch();
+const ctx = await b.newContext();
+await ctx.addCookies([...u.jar.cookies.entries()].map(([name, value]) => ({ name, value, domain: "localhost", path: "/" })));
+const p = await ctx.newPage();
+p.on("console", (m) => { const t = m.text(); if (/descendant of <p>|hydration error|nested <div>/i.test(t)) warnings.push(t.split("\n")[0]); });
+await p.goto(`${BASE.replace("127.0.0.1", "localhost")}/account`, { waitUntil: "domcontentloaded", timeout: 60000 });
+await p.waitForTimeout(3000);
+await b.close(); await destroyUser(u); await db.$disconnect();
+console.log(warnings.length === 0 ? "CLEAN: no div-in-p/hydration warnings on /account" : "STILL WARNING: " + warnings.join(" | "));
+process.exit(warnings.length === 0 ? 0 : 1);
