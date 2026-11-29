@@ -27,10 +27,35 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+// True if a <DialogDescription> (or raw Radix Description) appears anywhere in
+// the dialog's children. Used to decide whether to opt out of the aria
+// description below.
+const DESCRIPTION_NAME = DialogPrimitive.Description.displayName;
+function containsDescription(nodes: React.ReactNode): boolean {
+  let found = false;
+  React.Children.forEach(nodes, (child) => {
+    if (found || !React.isValidElement(child)) return;
+    const type = child.type as { displayName?: string } | undefined;
+    if (type?.displayName === DESCRIPTION_NAME) { found = true; return; }
+    const kids = (child.props as { children?: React.ReactNode } | undefined)?.children;
+    if (kids && typeof kids !== "function") found = containsDescription(kids);
+  });
+  return found;
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, ...props }, ref) => {
+  // Accessibility: Radix warns when a dialog has no description. Dialogs that
+  // provide a <DialogDescription> are left alone (it stays linked). Dialogs that
+  // intentionally have none explicitly opt out with aria-describedby={undefined}
+  // — Radix's documented way to silence the warning without faking a description.
+  const describedByOptOut =
+    !containsDescription(children) && props["aria-describedby"] === undefined
+      ? { "aria-describedby": undefined as string | undefined }
+      : {};
+  return (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
@@ -52,6 +77,7 @@ const DialogContent = React.forwardRef<
         className
       )}
       {...props}
+      {...describedByOptOut}
     >
       {children}
       <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-white transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-slate-100 dark:bg-slate-800 data-[state=open]:text-slate-500">
@@ -60,7 +86,8 @@ const DialogContent = React.forwardRef<
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
-));
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({
