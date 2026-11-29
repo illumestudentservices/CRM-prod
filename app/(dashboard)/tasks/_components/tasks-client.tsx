@@ -345,6 +345,15 @@ export function TasksClient({
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+
+    // Guard the Spec §1 rule here too (not just the disabled button), so an
+    // Enter-to-submit can't reach the server and bounce back with the raw
+    // "parentType and parentId are both required" message.
+    if (needsParent && !parentChosen) {
+      alert("Choose what this task is about, or set the Category to Personal or Internal.");
+      return;
+    }
+
     setSaving(true);
 
     // When a bulk-capable user has picked people, send one request that creates
@@ -800,7 +809,7 @@ export function TasksClient({
                     </Button>
                     <Button
                       type="submit"
-                      disabled={saving || !title.trim()}
+                      disabled={saving || !title.trim() || (needsParent && !parentChosen)}
                       className="bg-[#1E3A5F] hover:bg-[#1E3A5F]/90 text-white"
                     >
                       {saving && (
