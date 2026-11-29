@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { zodErrorMessage } from "@/lib/zod-error";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { canSeeTask } from "@/lib/task-visibility";
@@ -66,7 +67,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   }
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Validation failed", details: parsed.error.flatten() }, { status: 422 });
+    return NextResponse.json({ error: zodErrorMessage(parsed.error), details: parsed.error.flatten() }, { status: 422 });
   }
 
   const comment = await db.taskComment.create({

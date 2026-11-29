@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { zodErrorMessage } from "@/lib/zod-error";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { Role } from "@/lib/permissions";
@@ -117,7 +118,7 @@ export async function PATCH(
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Validation failed", details: parsed.error.flatten() },
+      { error: zodErrorMessage(parsed.error), details: parsed.error.flatten() },
       { status: 422 }
     );
   }
@@ -167,7 +168,7 @@ export async function PATCH(
   if (!isGlobal && !regionId) {
     return NextResponse.json(
       {
-        error: "Validation failed",
+        error: "Please check the form and try again.",
         details: { fieldErrors: { regionId: ["Choose a region, or make it company-wide"] } },
       },
       { status: 422 }
@@ -177,7 +178,7 @@ export async function PATCH(
     const region = await db.region.findUnique({ where: { id: regionId }, select: { id: true } });
     if (!region) {
       return NextResponse.json(
-        { error: "Validation failed", details: { fieldErrors: { regionId: ["No such region"] } } },
+        { error: "Please check the form and try again.", details: { fieldErrors: { regionId: ["No such region"] } } },
         { status: 422 }
       );
     }

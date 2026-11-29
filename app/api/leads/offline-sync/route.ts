@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { zodErrorMessage } from "@/lib/zod-error";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { notifyNewLeads } from "@/lib/lead-notifications";
@@ -154,7 +155,7 @@ export async function POST(req: NextRequest) {
     const parsed = syncSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Validation failed", details: parsed.error.flatten() },
+        { error: zodErrorMessage(parsed.error), details: parsed.error.flatten() },
         { status: 422 }
       );
     }

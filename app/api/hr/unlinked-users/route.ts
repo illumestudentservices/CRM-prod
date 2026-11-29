@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { zodErrorMessage } from "@/lib/zod-error";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import type { Role } from "@/lib/permissions";
@@ -81,7 +82,7 @@ export async function POST(req: NextRequest) {
   const parsed = linkSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Validation failed", details: parsed.error.flatten() },
+      { error: zodErrorMessage(parsed.error, "Validation failed"), details: parsed.error.flatten() },
       { status: 422 }
     );
   }
@@ -170,7 +171,7 @@ export async function PATCH(req: NextRequest) {
 
   const parsed = flagSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Validation failed" }, { status: 422 });
+    return NextResponse.json({ error: "Please check the form and try again." }, { status: 422 });
   }
   const { userId, isServiceAccount } = parsed.data;
 

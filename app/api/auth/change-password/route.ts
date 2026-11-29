@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Validation failed" }, { status: 422 });
+    return NextResponse.json({ error: "Please check the form and try again." }, { status: 422 });
   }
 
   const { currentPassword, newPassword } = parsed.data;

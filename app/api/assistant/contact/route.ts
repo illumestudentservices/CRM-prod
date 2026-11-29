@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { zodErrorMessage } from "@/lib/zod-error";
 import { auth } from "@/lib/auth";
 import type { Role } from "@/lib/permissions";
 import { assertNoNulBytes, ApiError } from "@/lib/api-validation";
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Invalid request" },
+        { error: zodErrorMessage(parsed.error, "Invalid request") },
         { status: 422 }
       );
     }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { notifyAdmins } from "@/lib/admin-alerts";
 import { z } from "zod";
+import { zodErrorMessage } from "@/lib/zod-error";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { logActivity } from "@/lib/activity-logger";
@@ -140,7 +141,7 @@ export async function POST(req: NextRequest) {
   const parsed = postSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Validation failed", details: parsed.error.flatten() },
+      { error: zodErrorMessage(parsed.error, "Validation failed"), details: parsed.error.flatten() },
       { status: 422 }
     );
   }

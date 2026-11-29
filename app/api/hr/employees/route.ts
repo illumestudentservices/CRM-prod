@@ -1,6 +1,7 @@
 import { recordPasswordInHistory } from "@/lib/password-history";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { zodErrorMessage } from "@/lib/zod-error";
 import bcrypt from "bcryptjs";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -182,7 +183,7 @@ export async function POST(req: NextRequest) {
     const parsed = createEmployeeSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Validation failed", details: parsed.error.flatten() },
+        { error: zodErrorMessage(parsed.error), details: parsed.error.flatten() },
         { status: 422 }
       );
     }
