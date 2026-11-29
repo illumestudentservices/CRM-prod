@@ -24,6 +24,7 @@ interface HRTabsClientProps {
   myEmployeeId: string | null;
   myLeaveBalances: { leaveType: string; totalDays: number; availableDays: number }[];
   isHR: boolean;
+  canSeeAssets: boolean;
   isSuperAdmin: boolean;
   /** True when the viewer has at least one direct report. Opens the Leave
    *  Balances tab to line managers, who see only their own team there. */
@@ -47,6 +48,7 @@ export function HRTabsClient({
   myEmployeeId,
   myLeaveBalances,
   isHR,
+  canSeeAssets,
   isSuperAdmin,
   hasDirectReports,
   canSeeAccountRequests,
@@ -121,7 +123,7 @@ export function HRTabsClient({
             were not reading it. The self-service tabs below stay visible,
             because those routes branch on isHR and serve everyone their own row.
           */}
-          {isHR && <TabsTrigger value="assets">Assets</TabsTrigger>}
+          {canSeeAssets && <TabsTrigger value="assets">Assets</TabsTrigger>}
           <TabsTrigger value="knowledge">Knowledge Base</TabsTrigger>
           {/* Open to everyone: a manager reviews their team here, and an
               employee reads their own finished reviews. The API scopes what
@@ -163,7 +165,7 @@ export function HRTabsClient({
         <TabsContent value="announcements" className="mt-4">
           <Announcements isHR={isHR} userId={userId} />
         </TabsContent>
-        {isHR && (
+        {canSeeAssets && (
           <TabsContent value="assets" className="mt-4">
             <AssetManager isHR={isHR} />
           </TabsContent>

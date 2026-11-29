@@ -11,6 +11,8 @@ import { HRDashboardStats } from "./_components/hr-dashboard-stats";
 import { HRTabsClient } from "./_components/hr-tabs-client";
 import { ACTIVE_EMPLOYEE, OWNED_BY_LIVE_EMPLOYEE } from "@/lib/hr-scope";
 import { canRequestAccount, canReviewAccountRequest } from "@/lib/account-requests";
+import { effectiveHasPermission } from "@/lib/effective-permissions";
+import type { Role } from "@/lib/permissions";
 import {
   canRequestOffboarding,
   canReviewOffboardingRequest,
@@ -37,6 +39,11 @@ export default async function HRPage({
 
   const { role, id: userId } = session.user;
   const isHR = role === "HR_MANAGER" || role === "SUPER_ADMIN";
+  // The IT asset register sits under erp_hr:read. HR Managers and Super Admins
+  // get full use; anyone else with that permission (e.g. HQ Executives) gets a
+  // read-only view (write actions below stay gated on isHR). Lets HQ Execs see
+  // the equipment register without opening the rest of the HR portal to them.
+  const canSeeAssets = isHR || (await effectiveHasPermission(role as Role, "erp_hr", "read"));
   const canSeeAccountRequests = canRequestAccount(role) || canReviewAccountRequest(role);
   const canSeeOffboarding = canRequestOffboarding(role) || canReviewOffboardingRequest(role);
 
@@ -186,6 +193,7 @@ export default async function HRPage({
         myEmployeeId={me?.id ?? null}
         myLeaveBalances={myLeaveBalances}
         isHR={isHR}
+        canSeeAssets={canSeeAssets}
         hasDirectReports={hasDirectReports}
         isSuperAdmin={role === "SUPER_ADMIN"}
         canSeeAccountRequests={canSeeAccountRequests}
