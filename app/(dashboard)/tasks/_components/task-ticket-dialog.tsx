@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -103,6 +104,7 @@ export function TaskTicketDialog({
   const open = !!task;
 
   // Editable details, seeded from the task each time a different one opens.
+  const { toast } = useToast();
   const [status, setStatus] = useState("TODO");
   const [priority, setPriority] = useState("MEDIUM");
   const [due, setDue] = useState("");
@@ -164,12 +166,12 @@ export function TaskTicketDialog({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || "Failed to update the task");
+        toast({ title: "Couldn't update the task", description: err.error || undefined, variant: "destructive" });
         return;
       }
       router.refresh();
     } catch {
-      alert("Network error");
+      toast({ title: "Network problem", description: "Please check your connection and try again.", variant: "destructive" });
     } finally {
       setSavingDetails(false);
     }
@@ -180,7 +182,7 @@ export function TaskTicketDialog({
     const ok: File[] = [];
     for (const f of Array.from(list)) {
       const sizeCheck = checkUploadSize(f);
-      if (!sizeCheck.ok) { alert(sizeCheck.message ?? "File too large."); continue; }
+      if (!sizeCheck.ok) { toast({ title: "File too large", description: sizeCheck.message ?? undefined, variant: "destructive" }); continue; }
       ok.push(f);
     }
     if (ok.length) setPendingFiles((prev) => [...prev, ...ok]);
@@ -203,7 +205,7 @@ export function TaskTicketDialog({
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || "Failed to add the note");
+        toast({ title: "Couldn't add the note", description: err.error || undefined, variant: "destructive" });
         return;
       }
       const { comment } = await res.json();
@@ -222,7 +224,7 @@ export function TaskTicketDialog({
           uploaded.push({ id: data.id, name: data.name, size: data.size, mimeType: data.mimeType });
         } else {
           const e = await ur.json().catch(() => ({}));
-          alert(`"${f.name}": ${e.error ?? "upload failed"}`);
+          toast({ title: `Couldn't upload ""`, description: e.error ?? undefined, variant: "destructive" });
         }
       }
       comment.attachments = uploaded;
@@ -230,7 +232,7 @@ export function TaskTicketDialog({
       setNote("");
       setPendingFiles([]);
     } catch {
-      alert("Network error");
+      toast({ title: "Network problem", description: "Please check your connection and try again.", variant: "destructive" });
     } finally {
       setSending(false);
     }

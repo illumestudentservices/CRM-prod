@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
 import { AttachmentsPanel } from "@/components/attachments/attachments-panel";
 import { ELIGIBILITY_OUTCOMES, ENROLMENT_STATUSES } from "@/lib/lead-options";
 import { useLeadFocus } from "@/lib/lead-focus";
@@ -47,6 +48,7 @@ export function InstitutionInterestsPanel({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const { toast } = useToast();
   const [interests, setInterests] = useState<Interest[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -129,7 +131,7 @@ export function InstitutionInterestsPanel({
     });
     if (!resp.ok) {
       const j = await resp.json().catch(() => ({}));
-      alert(j?.error ?? `HTTP ${resp.status}`);
+      toast({ title: "Something went wrong", description: j?.error ?? undefined, variant: "destructive" });
       return;
     }
     startTransition(() => router.refresh());
@@ -152,7 +154,7 @@ export function InstitutionInterestsPanel({
     });
     if (!resp.ok) {
       const j = await resp.json().catch(() => ({}));
-      alert(j?.error ?? `HTTP ${resp.status}`);
+      toast({ title: "Something went wrong", description: j?.error ?? undefined, variant: "destructive" });
       return;
     }
     setInterests(prev => prev.map(i => (i.id === id ? { ...i, ...patch } : i)));
@@ -170,7 +172,7 @@ export function InstitutionInterestsPanel({
     const resp = await fetch(`/api/institution-interests/${id}/reopen`, { method: "POST" });
     if (!resp.ok) {
       const j = await resp.json().catch(() => ({}));
-      alert(j?.error ?? `HTTP ${resp.status}`);
+      toast({ title: "Something went wrong", description: j?.error ?? undefined, variant: "destructive" });
       return;
     }
     startTransition(() => router.refresh());

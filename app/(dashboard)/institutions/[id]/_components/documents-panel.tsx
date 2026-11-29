@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,6 +38,7 @@ const TYPE_OPTIONS = ["Contract", "Agreement", "MOU", "Report", "Invoice", "Othe
 
 export function DocumentsPanel({ documents, institutionId, canWrite }: DocumentsPanelProps) {
   const router = useRouter();
+  const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [form, setForm] = React.useState({ name: "", url: "", type: "Contract" });
   const [loading, setLoading] = React.useState(false);
@@ -78,7 +80,7 @@ export function DocumentsPanel({ documents, institutionId, canWrite }: Documents
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed to delete");
       router.refresh();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to delete document");
+      toast({ title: "Couldn't delete the document", description: err instanceof Error ? err.message : undefined, variant: "destructive" });
     } finally {
       setDeletingId(null);
     }

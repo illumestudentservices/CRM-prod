@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -35,6 +36,7 @@ interface ContactsPanelProps {
 
 export function ContactsPanel({ contacts, institutionId, canWrite }: ContactsPanelProps) {
   const router = useRouter();
+  const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<Contact | null>(null);
   const [form, setForm] = React.useState({ name: "", title: "", email: "", phone: "", isPrimary: false });
@@ -87,7 +89,7 @@ export function ContactsPanel({ contacts, institutionId, canWrite }: ContactsPan
       if (!res.ok) throw new Error((await res.json()).error ?? "Failed to delete");
       router.refresh();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to delete contact");
+      toast({ title: "Couldn't delete the contact", description: err instanceof Error ? err.message : undefined, variant: "destructive" });
     } finally {
       setDeletingId(null);
     }

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import {
   Dialog,
   DialogContent,
@@ -182,6 +183,7 @@ export function TasksClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const tableRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -350,7 +352,7 @@ export function TasksClient({
     // Enter-to-submit can't reach the server and bounce back with the raw
     // "parentType and parentId are both required" message.
     if (needsParent && !parentChosen) {
-      alert("Choose what this task is about, or set the Category to Personal or Internal.");
+      toast({ title: "Pick a related record", description: "Choose what the task is about, or set the Category to Personal or Internal.", variant: "destructive" });
       return;
     }
 
@@ -393,7 +395,7 @@ export function TasksClient({
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        alert(err.error || "Failed to create task");
+        toast({ title: "Couldn't create the task", description: err.error || undefined, variant: "destructive" });
         return;
       }
 
@@ -401,7 +403,7 @@ export function TasksClient({
       setOpen(false);
       router.refresh();
     } catch {
-      alert("Network error");
+      toast({ title: "Network problem", description: "Please check your connection and try again.", variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -419,13 +421,13 @@ export function TasksClient({
 
       if (!res.ok) {
         const err = await res.json();
-        alert(err.error || "Failed to update task");
+        toast({ title: "Couldn't update the task", description: err.error || undefined, variant: "destructive" });
         return;
       }
 
       router.refresh();
     } catch {
-      alert("Network error");
+      toast({ title: "Network problem", description: "Please check your connection and try again.", variant: "destructive" });
     }
   }
 
@@ -442,13 +444,13 @@ export function TasksClient({
 
       if (!res.ok) {
         const err = await res.json();
-        alert(err.error || "Failed to delete task");
+        toast({ title: "Couldn't delete the task", description: err.error || undefined, variant: "destructive" });
         return;
       }
 
       router.refresh();
     } catch {
-      alert("Network error");
+      toast({ title: "Network problem", description: "Please check your connection and try again.", variant: "destructive" });
     } finally {
       setDeletingId(null);
     }
