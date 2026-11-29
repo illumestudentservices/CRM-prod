@@ -2,16 +2,52 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Bell } from "lucide-react";
+import {
+  Bell, Check, ArrowRight, Loader2, CheckSquare, UserPlus, AlertTriangle, Activity,
+  Target, CalendarDays, PartyPopper, Megaphone, ClipboardCheck, Clock, ArrowRightLeft,
+  FileText, UserCog, Globe, GitBranch, type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
+
+// ─── Per-type icon + colour, so each notification reads at a glance ──────────
+const TONE = {
+  blue: "bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
+  indigo: "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300",
+  emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+  amber: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
+  rose: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
+  violet: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
+  cyan: "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300",
+  slate: "bg-slate-100 text-slate-600 dark:bg-slate-700/50 dark:text-slate-300",
+} as const;
+
+function typeMeta(type: string | null): { Icon: LucideIcon; tone: string } {
+  const t = (type ?? "").toUpperCase();
+  // Urgency first — an overdue/escalated item reads as a warning whatever it's about.
+  if (/OVERDUE|ESCALAT|AT_RISK|DEADLINE|WARNING|INACTIVITY/.test(t)) return { Icon: AlertTriangle, tone: TONE.amber };
+  if (t.startsWith("TASK")) return { Icon: CheckSquare, tone: TONE.indigo };
+  if (t.startsWith("LEAD")) return { Icon: UserPlus, tone: TONE.emerald };
+  if (t.startsWith("ISSUE")) return { Icon: AlertTriangle, tone: TONE.rose };
+  if (t === "ACCOUNT_HEALTH") return { Icon: Activity, tone: TONE.rose };
+  if (t === "ENROLLMENT_TARGET_AT_RISK") return { Icon: Target, tone: TONE.amber };
+  if (t === "LEAVE" || t === "HOLIDAY_REMINDER") return { Icon: CalendarDays, tone: TONE.violet };
+  if (t === "NEW_HIRE") return { Icon: PartyPopper, tone: TONE.emerald };
+  if (t === "ANNOUNCEMENT") return { Icon: Megaphone, tone: TONE.blue };
+  if (t === "PERFORMANCE_REVIEW") return { Icon: ClipboardCheck, tone: TONE.indigo };
+  if (t === "WORKLOAD_REASSIGNED") return { Icon: ArrowRightLeft, tone: TONE.slate };
+  if (t === "TIMESHEET") return { Icon: Clock, tone: TONE.slate };
+  if (t === "REPORT") return { Icon: FileText, tone: TONE.slate };
+  if (t.includes("REQUEST")) return { Icon: UserCog, tone: TONE.slate };
+  if (t === "MARKET_UPDATE_SUBMITTED") return { Icon: Globe, tone: TONE.cyan };
+  if (t === "STAGE_CHANGE") return { Icon: GitBranch, tone: TONE.blue };
+  return { Icon: Bell, tone: TONE.slate };
+}
 
 const POLL_MS = 45_000; // keep the badge live without a click
 const POPUP_SESSION_KEY = "illume-notif-popup-shown";
@@ -193,76 +229,89 @@ export function NotificationBell({ initialCount = 0 }: { initialCount?: number }
         </button>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" className="w-80 p-0">
-        <div className="flex items-center justify-between px-3 py-2">
-          <DropdownMenuLabel className="p-0 text-sm">Notifications</DropdownMenuLabel>
+      <DropdownMenuContent align="end" sideOffset={8} className="w-96 overflow-hidden rounded-xl p-0 shadow-lg">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">Notifications</span>
+            {unread > 0 && (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#EF4444] px-1.5 text-[10px] font-semibold leading-none text-white">
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
+          </div>
           {unread > 0 && (
             <button
               onClick={(e) => { e.preventDefault(); void markAll(); }}
-              className="text-xs text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              className="flex items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
             >
-              Mark all read
+              <Check className="h-3.5 w-3.5" /> Mark all read
             </button>
           )}
         </div>
-        <DropdownMenuSeparator className="m-0" />
 
-        <div className="max-h-80 overflow-y-auto">
+        {/* List */}
+        <div className="max-h-[22rem] overflow-y-auto">
           {loading && (
-            <p className="px-3 py-6 text-center text-sm text-slate-500">Loading…</p>
+            <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+            </div>
           )}
           {!loading && failed && (
-            <p className="px-3 py-6 text-center text-sm text-slate-500">
-              Could not load notifications.{" "}
-              <button onClick={(e) => { e.preventDefault(); void load(); }} className="underline">
+            <div className="px-4 py-12 text-center text-sm text-slate-500">
+              Couldn&apos;t load notifications.{" "}
+              <button onClick={(e) => { e.preventDefault(); void load(); }} className="font-medium text-[#1E3A5F] underline dark:text-slate-200">
                 Try again
               </button>
-            </p>
+            </div>
           )}
           {!loading && !failed && rows.length === 0 && (
-            <p className="px-3 py-6 text-center text-sm text-slate-500">
-              You&apos;re all caught up.
-            </p>
+            <div className="flex flex-col items-center px-4 py-12 text-center">
+              <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800">
+                <Bell className="h-5 w-5 text-slate-400" />
+              </div>
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">You&apos;re all caught up</p>
+              <p className="mt-0.5 text-xs text-slate-400">New notifications will show up here.</p>
+            </div>
           )}
-          {!loading && !failed && rows.map((row) => (
-            <button
-              key={row.id}
-              onClick={(e) => { e.preventDefault(); void openRow(row); }}
-              className={cn(
-                "w-full text-left px-3 py-2.5 border-b last:border-b-0 transition-colors",
-                "border-slate-100 dark:border-slate-800",
-                "hover:bg-slate-50 dark:hover:bg-slate-800/60",
-                !row.isRead && "bg-slate-50/80 dark:bg-slate-800/40"
-              )}
-            >
-              <div className="flex items-start gap-2">
-                {!row.isRead && (
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#EF4444]" />
+          {!loading && !failed && rows.map((row) => {
+            const { Icon, tone } = typeMeta(row.type);
+            return (
+              <button
+                key={row.id}
+                onClick={(e) => { e.preventDefault(); void openRow(row); }}
+                className={cn(
+                  "flex w-full items-start gap-3 border-b border-slate-50 px-4 py-3 text-left transition-colors last:border-0 dark:border-slate-800/60",
+                  "hover:bg-slate-50 dark:hover:bg-slate-800/50",
+                  !row.isRead && "bg-blue-50/40 dark:bg-slate-800/30"
                 )}
-                <div className={cn("min-w-0", row.isRead && "pl-3.5")}>
-                  <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+              >
+                <span className={cn("mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full", tone)}>
+                  <Icon className="h-4 w-4" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={cn("truncate text-sm text-slate-900 dark:text-slate-100", row.isRead ? "font-medium" : "font-semibold")}>
                     {row.title}
                   </p>
                   {row.message && (
-                    <p className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
                       {row.message}
                     </p>
                   )}
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    {relativeTime(row.createdAt)}
-                  </p>
+                  <p className="mt-1 text-[11px] text-slate-400">{relativeTime(row.createdAt)}</p>
                 </div>
-              </div>
-            </button>
-          ))}
+                {!row.isRead && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#EF4444]" aria-label="Unread" />}
+              </button>
+            );
+          })}
         </div>
 
-        <DropdownMenuSeparator className="m-0" />
+        {/* Footer */}
         <button
           onClick={(e) => { e.preventDefault(); setOpen(false); router.push("/notifications"); }}
-          className="w-full px-3 py-2.5 text-center text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/60 dark:hover:text-slate-100"
+          className="flex w-full items-center justify-center gap-1.5 border-t border-slate-100 px-4 py-3 text-sm font-medium text-[#1E3A5F] transition-colors hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800/60"
         >
-          View all notifications
+          View all notifications <ArrowRight className="h-3.5 w-3.5" />
         </button>
       </DropdownMenuContent>
     </DropdownMenu>
