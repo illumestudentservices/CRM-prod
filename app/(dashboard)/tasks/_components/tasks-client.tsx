@@ -639,7 +639,7 @@ export function TasksClient({
                     <div>
                       <Label htmlFor="task-est">Estimated minutes</Label>
                       <Input
-                        id="task-est" type="number" min="1" step="5"
+                        id="task-est" type="number" min="1" step="1"
                         value={estimatedMinutes}
                         onChange={(e) => setEstimatedMinutes(e.target.value)}
                         placeholder="e.g. 30"
