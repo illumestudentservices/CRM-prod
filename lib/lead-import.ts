@@ -269,12 +269,16 @@ export function resolveInstitutionForRow(
  * pre-filled into the `university` column of the example row, so the person
  * sees their university already on the sheet and keeps it on the rows they add.
  */
-export function buildTemplateCsv(opts: { university?: string } = {}): string {
+export function buildTemplateCsv(opts: { university?: string; universities?: string[] } = {}): string {
   const header = IMPORT_HEADERS.join(",");
-  const example = IMPORT_FIELDS
-    .map((f) => csvCell(f.key === "university" && opts.university ? opts.university : f.example))
-    .join(",");
-  return `${header}\r\n${example}\r\n`;
+  // A rep with several universities gets one example row per university, each with
+  // that university's EXACT name in the column — so they can see and copy it.
+  // One university (or an admin/none) gets the single example row as before.
+  const unis = opts.universities?.length ? opts.universities : [opts.university];
+  const rows = unis.map((uni) =>
+    IMPORT_FIELDS.map((f) => csvCell(f.key === "university" && uni ? uni : f.example)).join(","),
+  );
+  return `${header}\r\n${rows.join("\r\n")}\r\n`;
 }
 
 function csvCell(v: string): string {

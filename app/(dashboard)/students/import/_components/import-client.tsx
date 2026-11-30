@@ -171,15 +171,28 @@ export function ImportLeadsClient({ admin, institutions }: Props) {
           {/* University guidance */}
           <Alert>
             <AlertTitle>Which university?</AlertTitle>
-            <AlertDescription>
+            <AlertDescription className="space-y-2">
               {admin ? (
-                <>You can import for <strong>any university</strong>. Fill the <code>university</code> column on every row with a name that matches a university exactly.</>
+                <p>You can import for <strong>any university</strong>. Fill the <code>university</code> column on every row — the name must match a university&apos;s name <strong>exactly</strong>.</p>
               ) : institutions.length === 1 ? (
-                <>Your leads will be imported for <strong>{institutions[0].name}</strong>. The template already has your university filled into the <code>university</code> column — just add your leads below it. You can only import for this university.</>
+                <p>Your leads will be imported for <strong>{institutions[0].name}</strong>. The template already fills your university into the <code>university</code> column — just add your leads below it. You can only import for this university.</p>
               ) : institutions.length > 1 ? (
-                <>You represent more than one university, so fill the <code>university</code> column on every row with one of: {institutions.map((i) => <strong key={i.id}>{i.name}</strong>).reduce((acc, el, idx) => idx === 0 ? [el] : [...acc, ", ", el], [] as React.ReactNode[])}.</>
+                <>
+                  <p>
+                    You represent <strong>{institutions.length} universities</strong>. On <strong>every row</strong>, put the one that lead is for in the <code>university</code> column.{" "}
+                    <strong className="text-amber-700 dark:text-amber-300">Type the name exactly as written below</strong> — copy it to be safe (even the part in brackets):
+                  </p>
+                  <ul className="space-y-1 pl-1">
+                    {institutions.map((i) => (
+                      <li key={i.id} className="flex items-center gap-2">
+                        <span className="text-slate-400">•</span>
+                        <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-100">{i.name}</code>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               ) : (
-                <>You are not assigned to any university yet, so you cannot import leads. Please ask an administrator.</>
+                <p>You are not assigned to any university yet, so you cannot import leads. Please ask an administrator.</p>
               )}
             </AlertDescription>
           </Alert>

@@ -25,12 +25,14 @@ export async function GET() {
   }
 
   let university: string | undefined;
+  let universities: string[] | undefined;
   if (!isImportAdmin(role)) {
     const insts = await importableInstitutions(session.user.id, role);
     if (insts.length === 1) university = insts[0].name;
+    else if (insts.length > 1) universities = insts.map((i) => i.name);
   }
 
-  const csv = buildTemplateCsv({ university });
+  const csv = buildTemplateCsv({ university, universities });
   return new NextResponse(csv, {
     status: 200,
     headers: {
