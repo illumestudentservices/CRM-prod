@@ -19,9 +19,11 @@ import { announcementAudience } from "@/lib/announcement-visibility";
  *
  * ★ IT EXPIRES.
  *
- * Thirty days. A welcome is news for a few weeks and clutter after that, and
- * the feed shows the fifty most recent — without an expiry, a year of joiners
- * would push out everything a reader actually needs to see.
+ * Seven days — matched to the new-hire bell notification (lib/notification-cleanup.ts)
+ * so the whole welcome (board post + bell entry) clears together a week after
+ * posting. A welcome is news for a few days and clutter after that, and the feed
+ * shows the fifty most recent — without an expiry, a year of joiners would push
+ * out everything a reader actually needs to see.
  *
  * ★ WHO IS LEFT OUT.
  *
@@ -39,7 +41,7 @@ import { announcementAudience } from "@/lib/announcement-visibility";
  * to be revisited.
  */
 
-const VISIBLE_FOR_DAYS = 30;
+const VISIBLE_FOR_DAYS = 7;
 
 export type NewHireAnnouncementResult = {
   announcementId: string;
