@@ -12,6 +12,7 @@ import { ArrowLeft, Mail, Phone, Building2, Calendar } from "lucide-react";
 import Link from "next/link";
 import { EditEmployeeTrigger } from "./_components/edit-employee-trigger";
 import { EmployeeTabsClient } from "./_components/employee-tabs-client";
+import { RepresentedUniversitiesCard } from "./_components/represented-universities-card";
 import { ACTIVE_EMPLOYEE } from "@/lib/hr-scope";
 
 export default async function EmployeeDetailPage({
@@ -90,6 +91,17 @@ export default async function EmployeeDetailPage({
 
   // This employee's region policy (default when their region has no override).
   const leavePolicies = await policiesForRegion(employee.user.regionId);
+
+  // Represented universities (for recruiter roles) — the colleges this rep works,
+  // stored as their ICR team rows. Only loaded when the card will show.
+  const isRep = employee.user.role === "ICR" || employee.user.role === "EMPLOYEE";
+  const showRepresented = isRep && !documentsOnly && (isHR || isOwnProfile);
+  const [allInstitutions, representedRows] = showRepresented
+    ? await Promise.all([
+        db.institution.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+        db.institutionUser.findMany({ where: { userId: employee.user.id, accountRole: "ICR", assignmentStatus: "ACTIVE" }, select: { institutionId: true } }),
+      ])
+    : [[], []];
 
   return (
     <div className="space-y-6">
@@ -212,6 +224,16 @@ export default async function EmployeeDetailPage({
           </div>
         </div>
       </div>
+
+      {/* Represented universities (recruiter roles) */}
+      {showRepresented && (
+        <RepresentedUniversitiesCard
+          employeeId={employee.id}
+          canEdit={isHR}
+          allInstitutions={allInstitutions}
+          initialIds={representedRows.map((r) => r.institutionId)}
+        />
+      )}
 
       {/* Tabs */}
       <EmployeeTabsClient
