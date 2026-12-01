@@ -21,7 +21,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { getInitials, formatDate } from "@/lib/utils";
 import {
   ClipboardList, CalendarDays, School, Handshake, Users, Flag,
-  Plus, Trash2, Loader2, Paperclip, FileText,
+  Plus, Trash2, Loader2, Paperclip,
 } from "lucide-react";
 import { ExportButton } from "@/components/shared/export-button";
 import type { ActivityType } from "@prisma/client";
@@ -154,7 +154,6 @@ export function ActivitiesClient({
   const [saving, setSaving] = useState(false);
   const [attachmentsActivity, setAttachmentsActivity] = useState<ActivityItem | null>(null);
   const [editing, setEditing] = useState<ActivityItem | null>(null);
-  const [exportOpen, setExportOpen] = useState(false);
 
   // Full-detail PDF export (server-rendered, every field + watermark). Optionally
   // bundles the attachment files into a .zip. Honours the active partner/client
@@ -166,7 +165,6 @@ export function ActivitiesClient({
     if (withAttachments) params.set("attachments", "1");
     const qs = params.toString();
     window.location.href = `/api/field-operations/export${qs ? `?${qs}` : ""}`;
-    setExportOpen(false);
   }
   const [statusFilter, setStatusFilter] = useState<string>("all");
   // Extra filters the stat cards + the role dashboard above drive:
@@ -533,16 +531,11 @@ export function ActivitiesClient({
                 ]}
                 filename="activities"
                 title="Activities"
+                extraActions={[
+                  { label: "Export full PDF", onClick: () => downloadFullExport(false) },
+                  { label: "Export PDF + Zip", onClick: () => downloadFullExport(true) },
+                ]}
               />
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 gap-1.5"
-                onClick={() => setExportOpen(true)}
-              >
-                <FileText className="h-3.5 w-3.5" />
-                Export (PDF)
-              </Button>
             </div>
             <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
               <DialogTrigger asChild>
@@ -1213,31 +1206,6 @@ export function ActivitiesClient({
         </DialogContent>
       </Dialog>
 
-      {/* Full-detail PDF export — asks whether to bundle the attachment files. */}
-      <Dialog open={exportOpen} onOpenChange={setExportOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Export field operations (PDF)</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            This exports the full details of every field operation you can see. Do you
-            need the attached files included too?
-          </p>
-          <div className="rounded-md bg-slate-50 p-3 text-xs text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
-            Including attachments gives you a ZIP file: the PDF plus every activity&rsquo;s
-            attached files. Without them you get just the PDF.
-          </div>
-          <DialogFooter className="gap-2 sm:gap-2">
-            <Button variant="outline" onClick={() => downloadFullExport(false)}>
-              PDF only
-            </Button>
-            <Button onClick={() => downloadFullExport(true)}>
-              <Paperclip className="mr-2 h-4 w-4" />
-              PDF + attachments (ZIP)
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

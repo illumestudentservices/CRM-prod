@@ -39,6 +39,9 @@ interface ExportButtonProps {
   title?: string;
   /** Multi-dataset mode: shows a "Select data" sub-menu */
   exports?: ExportSection[];
+  /** Extra dropdown items appended after the built-in CSV/PDF items — e.g. a
+   *  server-rendered full export. Single-dataset mode only. */
+  extraActions?: { label: string; icon?: React.ReactNode; onClick: () => void }[];
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -116,7 +119,9 @@ function SingleExport({
   columns,
   filename,
   title,
-}: Required<Pick<ExportButtonProps, "data" | "columns" | "filename" | "title">>) {
+  extraActions,
+}: Required<Pick<ExportButtonProps, "data" | "columns" | "filename" | "title">> &
+  Pick<ExportButtonProps, "extraActions">) {
   const [busy, setBusy] = React.useState(false);
   const exportedBy = useExportedBy();
 
@@ -148,6 +153,17 @@ function SingleExport({
           <FileText className="h-4 w-4 text-red-500" />
           Export as PDF
         </DropdownMenuItem>
+        {extraActions && extraActions.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            {extraActions.map((a, i) => (
+              <DropdownMenuItem key={i} className="gap-2 cursor-pointer" onClick={a.onClick}>
+                {a.icon ?? <FileText className="h-4 w-4 text-sky-600" />}
+                {a.label}
+              </DropdownMenuItem>
+            ))}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -261,6 +277,7 @@ export function ExportButton({
   filename = "export",
   title = "Export",
   exports,
+  extraActions,
 }: ExportButtonProps) {
   if (exports && exports.length > 0) {
     return <MultiExport exports={exports} title={title} />;
@@ -271,6 +288,7 @@ export function ExportButton({
       columns={columns ?? []}
       filename={filename}
       title={title}
+      extraActions={extraActions}
     />
   );
 }
