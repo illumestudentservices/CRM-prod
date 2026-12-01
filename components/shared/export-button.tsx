@@ -137,7 +137,7 @@ function SingleExport({
           className="gap-2 cursor-pointer"
           onClick={() => {
             setBusy(true);
-            try { logExport(filename, "csv", data.length); triggerDownload(toCSV(data, columns), `${filename}_${Date.now()}.csv`, "text/csv;charset=utf-8;"); }
+            try { logExport(filename, "csv", data.length); triggerDownload(toCSV(data, columns, exportedBy), `${filename}_${Date.now()}.csv`, "text/csv;charset=utf-8;"); }
             finally { setBusy(false); }
           }}
         >
@@ -168,7 +168,7 @@ function MultiExport({ exports, title }: { exports: ExportSection[]; title: stri
     try {
       logExport(section.filename, "csv", section.data.length);
       triggerDownload(
-        toCSV(section.data, section.columns),
+        toCSV(section.data, section.columns, exportedBy),
         `${section.filename}_${Date.now()}.csv`,
         "text/csv;charset=utf-8;"
       );

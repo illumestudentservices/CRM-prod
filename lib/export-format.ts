@@ -35,12 +35,28 @@ export function csvCell(val: unknown): string {
   return `"${s.replace(/"/g, '""')}"`;
 }
 
-export function toCSV(data: Record<string, unknown>[], columns: ExportColumn[]): string {
+export function toCSV(
+  data: Record<string, unknown>[],
+  columns: ExportColumn[],
+  exportedBy?: string,
+): string {
   const header = columns.map((c) => csvCell(c.header)).join(",");
   const rows = data.map((row) =>
     columns.map((c) => csvCell(row[c.key])).join(",")
   );
-  return [header, ...rows].join("\r\n");
+  const out = [header, ...rows];
+  // Watermark/provenance stamp, matching the PDF footer. Appended AFTER the
+  // data (with a blank line) so the table at the top stays clean for Excel.
+  if (exportedBy) {
+    out.push("");
+    out.push(
+      csvCell(
+        `Exported by ${exportedBy} on ${new Date().toLocaleString("en-GB")} — ` +
+          `Illume Student Advisory Services — Confidential`,
+      ),
+    );
+  }
+  return out.join("\r\n");
 }
 
 /**
