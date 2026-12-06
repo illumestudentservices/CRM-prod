@@ -4995,3 +4995,72 @@ model ForecastEvent {
   @@index([forecastId, createdAt])
   @@map("forecast_events")
 }
+
+// ─── Lead workflow emails (automated, institution-scoped) ────────────────────
+//
+// Requested by Marketing (Nesrin, for Annie) for Keyano College: when a lead
+// tied to a given client reaches a given pipeline stage, send that student one
+// templated email automatically — a "triggered workflow email".
+//
+// Deliberately institution-scoped: the trigger belongs to a client (Keyano),
+// and only leads whose `institutionId` matches it are in scope. One active
+// trigger per (institution, stage); see the partial logic enforced in SQL.
+//
+// FKs are enforced in prisma/manual/048-lead-email-triggers.sql, not declared
+// as Prisma relations — these models carry scalar ids only so the large Lead /
+// Institution / User models need no back-relation edits.
+
+/// Whether a trigger's content is service (transactional) or marketing.
+/// SERVICE: sent unless the student is do-not-contact. MARKETING: also requires
+/// an explicit marketingConsent === true opt-in. CASL draws exactly this line.
+enum LeadEmailConsentType {
+  SERVICE
+  MARKETING
+}
+
+/// Outcome of one attempt to send a trigger to one lead. Recorded even when
+/// skipped, so (a) we never retry/resend and (b) there is an auditable reason.
+enum LeadEmailSendStatus {
+  SENT
+  FAILED
+  SKIPPED_NO_EMAIL
+  SKIPPED_DO_NOT_CONTACT
+  SKIPPED_NO_CONSENT
+}
+
+model LeadEmailTrigger {
+  id            String               @id @default(cuid())
+  institutionId String
+  stage         LeadStage
+  name          String
+  subject       String
+  /// Trusted HTML authored by institutions:write staff. Merge tokens
+  /// {{firstName}} {{lastName}} {{fullName}} {{institution}} {{stage}} are
+  /// substituted (values escaped) at send time; the surrounding markup is not.
+  bodyHtml      String               @db.Text
+  consentType   LeadEmailConsentType @default(SERVICE)
+  isActive      Boolean              @default(true)
+  createdById   String
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  @@index([institutionId, stage, isActive])
+  @@map("lead_email_triggers")
+}
+
+model LeadEmailSend {
+  id        String              @id @default(cuid())
+  leadId    String
+  triggerId String
+  stage     LeadStage
+  toEmail   String?
+  status    LeadEmailSendStatus
+  reason    String?
+  createdAt DateTime            @default(now())
+
+  /// At most one attempt per (lead, trigger): the idempotency guard that stops
+  /// a bouncing stage or a double click re-sending the same message.
+  @@unique([leadId, triggerId])
+  @@index([triggerId, createdAt])
+  @@map("lead_email_sends")
+}

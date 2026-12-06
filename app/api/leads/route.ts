@@ -493,6 +493,16 @@ export async function POST(req: NextRequest) {
     // behalf, it is the ICR who has work to do.
     void notifyNewLeads({ leadIds: [lead.id], capturedByUserId: userId });
 
+    // Automated workflow email to the STUDENT on capture, if this lead's client
+    // has an active NEW_LEAD trigger. Consent-gated, idempotent, never throws;
+    // not awaited so the 201 is not held on the mail provider.
+    try {
+      const { fireLeadStageEmail } = await import("@/lib/lead-email-triggers");
+      void fireLeadStageEmail(lead.id, "NEW_LEAD", { actorUserId: userId });
+    } catch (emailErr) {
+      console.error("[lead create] failed to fire workflow email", emailErr);
+    }
+
     return NextResponse.json(
       {
         data: lead,

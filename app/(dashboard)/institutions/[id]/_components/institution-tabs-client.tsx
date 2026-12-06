@@ -16,6 +16,7 @@ import { KpiManager } from "./kpi-manager";
 import { PipelinePanel } from "./pipeline-panel";
 import { AccountHealthCard } from "./account-health-card";
 import { ClientIssuesPanel } from "./client-issues-panel";
+import { LeadEmailsPanel } from "./lead-emails-panel";
 import type { LeadStage } from "@prisma/client";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -176,6 +177,9 @@ export function InstitutionTabsClient({
         {showFigures && <TabsTrigger value="issues">Issues</TabsTrigger>}
         {showFigures && <TabsTrigger value="kpis">KPIs</TabsTrigger>}
         {showFigures && <TabsTrigger value="documents">Documents</TabsTrigger>}
+        {/* Automated emails — only for roles that can configure them
+            (institutions:write). The API rejects the writes regardless. */}
+        {canWrite && <TabsTrigger value="emails">Automated emails</TabsTrigger>}
       </TabsList>
 
       {/* Figure tabs (Governance, Issues, Overview) — hidden for read-only
@@ -310,6 +314,13 @@ export function InstitutionTabsClient({
       {showFigures && (
       <TabsContent value="documents" className="mt-4">
         <DocumentsPanel documents={documents} institutionId={institutionId} canWrite={canWrite} />
+      </TabsContent>
+      )}
+
+      {/* Automated workflow emails to students — configure per stage. */}
+      {canWrite && (
+      <TabsContent value="emails" className="mt-4">
+        <LeadEmailsPanel institutionId={institutionId} canWrite={canWrite} />
       </TabsContent>
       )}
     </Tabs>
