@@ -9,6 +9,7 @@
  * after deploy (create a Keyano trigger, move a test lead, read lead_email_sends).
  */
 import { applyTokens, signUnsubscribe, verifyUnsubscribe, unsubscribeUrl, renderTriggerEmail } from "../lib/lead-email-triggers";
+import { canSendAs, isGraphConfigured } from "../lib/graph-mailer";
 import type { LeadEmailTrigger } from "@prisma/client";
 
 let pass = 0, fail = 0;
@@ -45,6 +46,17 @@ check("body present", html.includes("welcome to Keyano College"));
 check("unsubscribe link present", html.includes("/api/leads/unsubscribe?l=lead_abc123"));
 check("identifies the sender", html.includes("Illume Student Advisory Services"));
 check("names why they received it", html.toLowerCase().includes("you are receiving this message because"));
+
+const withDoNotReply = renderTriggerEmail(trigger, vals, "lead_abc123").html;
+const asCounsellor = renderTriggerEmail(trigger, vals, "lead_abc123", null).html;
+check("default footer warns do-not-reply", withDoNotReply.toLowerCase().includes("do not reply"));
+check("counsellor send drops do-not-reply", !asCounsellor.toLowerCase().includes("do not reply"));
+
+console.log("Graph send-as gate");
+check("sends as an Illume .ca mailbox", canSendAs("annie@illumestudentservices.ca"));
+check("rejects a gmail staff address", !canSendAs("someone@gmail.com"));
+check("rejects a null address", !canSendAs(null));
+check("isGraphConfigured returns a boolean", typeof isGraphConfigured() === "boolean");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);
