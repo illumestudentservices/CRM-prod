@@ -13,7 +13,8 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { leaveTypeLabel, LEAVE_TYPE_BADGE_CLASSES } from "@/lib/leave-policy";
+import { ExportButton, type ExportColumn } from "@/components/shared/export-button";
+import { leaveTypeLabel, LEAVE_TYPE_BADGE_CLASSES, LEAVE_TYPES } from "@/lib/leave-policy";
 
 interface Balance {
   id: string;
@@ -40,11 +41,19 @@ interface Balance {
   };
 }
 
-const LEAVE_LABELS: Record<string, string> = {
-  ANNUAL: "Annual", SICK: "Sick", MATERNITY: "Maternity",
-  PATERNITY: "Paternity", UNPAID: "Unpaid", COMP_OFF: "Comp Off",
-};
-
+/** Columns for the CSV / PDF export of the team's leave balances. */
+const EXPORT_COLUMNS: ExportColumn[] = [
+  { key: "employee", header: "Employee" },
+  { key: "employeeId", header: "Employee ID" },
+  { key: "department", header: "Department" },
+  { key: "leaveType", header: "Leave Type" },
+  { key: "year", header: "Year" },
+  { key: "allocated", header: "Allocated (days)" },
+  { key: "used", header: "Used (days)" },
+  { key: "pending", header: "Pending (days)" },
+  { key: "remaining", header: "Remaining (days)" },
+  { key: "status", header: "Status" },
+];
 
 export function LeaveBalances() {
   const { toast } = useToast();
@@ -85,6 +94,26 @@ export function LeaveBalances() {
       return true;
     });
   }, [balances, search, leaveTypeFilter]);
+
+  // Flat rows for the export, built from exactly what is on screen (same search,
+  // type and year filters). The API has already scoped `balances` to the
+  // viewer's own team, so a manager can only export their own people.
+  const exportData = React.useMemo(
+    () =>
+      filtered.map((b) => ({
+        employee: b.employee.user.name ?? "",
+        employeeId: b.employee.employeeId,
+        department: b.employee.department?.name ?? "",
+        leaveType: leaveTypeLabel(b.leaveType),
+        year: b.year,
+        allocated: b.tracksBalance ? b.totalDays : "",
+        used: b.usedDays,
+        pending: b.pendingDays,
+        remaining: b.tracksBalance ? b.availableDays : "",
+        status: !b.tracksBalance ? "Not tracked" : b.inWaitingPeriod ? "Not yet eligible" : "Active",
+      })),
+    [filtered],
+  );
 
   function openEdit(b: Balance) {
     setEditTarget(b);
@@ -151,8 +180,8 @@ export function LeaveBalances() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Types</SelectItem>
-            {Object.entries(LEAVE_LABELS).map(([k, v]) => (
-              <SelectItem key={k} value={k}>{v}</SelectItem>
+            {LEAVE_TYPES.map((k) => (
+              <SelectItem key={k} value={k}>{leaveTypeLabel(k)}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -171,6 +200,15 @@ export function LeaveBalances() {
         <p className="text-xs text-slate-500 dark:text-slate-400 ml-auto">
           {filtered.length} record{filtered.length !== 1 ? "s" : ""}
         </p>
+
+        {/* Export the on-screen (team-scoped) balances as CSV or PDF. Both carry
+            the "exported by …" provenance stamp from the shared button. */}
+        <ExportButton
+          data={exportData}
+          columns={EXPORT_COLUMNS}
+          filename="leave-balances"
+          title="Leave Balances"
+        />
       </div>
 
       {/* Table */}
@@ -222,7 +260,7 @@ export function LeaveBalances() {
                     </TableCell>
                     <TableCell>
                       <span className={`text-xs font-medium px-2 py-0.5 rounded-md ${(LEAVE_TYPE_BADGE_CLASSES as Record<string,string>)[b.leaveType] ?? "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>
-                        {LEAVE_LABELS[b.leaveType] ?? b.leaveType}
+                        {leaveTypeLabel(b.leaveType)}
                       </span>
                     </TableCell>
                     <TableCell className="text-right">
@@ -307,7 +345,7 @@ export function LeaveBalances() {
             <div className="space-y-4">
               <div className="bg-slate-50 dark:bg-slate-900/40 rounded-lg p-3 space-y-1 text-sm">
                 <p className="font-medium">{editTarget.employee.user.name}</p>
-                <p className="text-slate-500 dark:text-slate-400">{LEAVE_LABELS[editTarget.leaveType]} · {editTarget.year}</p>
+                <p className="text-slate-500 dark:text-slate-400">{leaveTypeLabel(editTarget.leaveType)} · {editTarget.year}</p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-400 dark:text-slate-500 pt-1">
                   <span>Accrued: <strong className="text-slate-700 dark:text-slate-200">{editTarget.accruedDays}d</strong></span>
                   <span>Used: <strong className="text-slate-700 dark:text-slate-200">{editTarget.usedDays}d</strong></span>

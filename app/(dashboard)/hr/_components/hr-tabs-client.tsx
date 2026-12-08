@@ -190,7 +190,11 @@ export function HRTabsClient({
         <TabsContent value="timesheets" className="mt-4">
           <TimesheetsPanel />
         </TabsContent>
-        {isHR && (
+        {/* Managers with direct reports get this too, not only HR: the trigger
+            above already shows for (isHR || hasDirectReports), and the balances
+            API scopes the data to the viewer's own team. Gating the content on
+            isHR alone left a manager seeing the tab but an empty body. */}
+        {(isHR || hasDirectReports) && (
           <TabsContent value="leave-balances" className="mt-4">
             <LeaveBalances />
           </TabsContent>
