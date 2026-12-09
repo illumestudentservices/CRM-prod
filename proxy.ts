@@ -8,11 +8,6 @@ const PUBLIC_ROUTES = [
   "/forgot-password",
   "/reset-password",
   "/api/auth",
-  // One-click unsubscribe for automated workflow emails. The recipient is a
-  // prospective student, not a logged-in user; the link proves itself with an
-  // HMAC (see lib/lead-email-triggers). Specific enough not to open other
-  // /api/leads routes.
-  "/api/leads/unsubscribe",
 ];
 
 export default auth((req) => {

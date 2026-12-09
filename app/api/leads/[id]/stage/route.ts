@@ -313,17 +313,6 @@ export async function PATCH(
       console.error("[lead stage trigger] failed to fire task templates", triggerErr);
     }
 
-    // Automated workflow email to the STUDENT, if this lead's client has an
-    // active trigger for the stage just entered. Fire-and-forget: it is
-    // idempotent, consent-gated and never throws, and a 200 must not wait on
-    // (or fail because of) the mail provider.
-    try {
-      const { fireLeadStageEmail } = await import("@/lib/lead-email-triggers");
-      void fireLeadStageEmail(id, newStage, { actorUserId: userId });
-    } catch (emailErr) {
-      console.error("[lead stage trigger] failed to fire workflow email", emailErr);
-    }
-
     return NextResponse.json({ data: updatedLead, overrode: overrodeGate });
   } catch (error) {
     console.error("[PATCH /api/leads/[id]/stage]", error);
