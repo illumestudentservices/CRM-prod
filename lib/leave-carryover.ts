@@ -324,3 +324,115 @@ export async function expireCarryovers(opts?: {
     rows,
   };
 }
+
+// ─── Single-employee grant (the Super-Admin "Carry forward" button) ───────────
+
+/**
+ * The booking window for an on-request grant: the WHOLE first quarter of the
+ * to-year (1 Jan – 31 Mar), book-by 31 Mar. Differs from the SEA region sweep's
+ * Jan–Feb default — this is the "use it in Q1 next year or lose it" rule.
+ */
+export function q1Window(fromYear: number, toYear = fromYear + 1): CarryoverWindow {
+  return {
+    fromYear,
+    toYear,
+    windowStart: utcDate(toYear, 0, 1), // 1 Jan toYear
+    windowEnd: utcDate(toYear, 2, 31), // 31 Mar toYear
+    bookingDeadline: utcDate(toYear, 2, 31), // 31 Mar toYear
+  };
+}
+
+export interface EmployeeGrantResult {
+  employeeId: string;
+  name: string | null;
+  fromYear: number;
+  toYear: number;
+  /** Unused paid leave at the fromYear year-end, before the cap. */
+  unused: number;
+  /** Days actually carried = min(cap, unused). */
+  carried: number;
+  window: CarryoverWindow;
+  status: "granted" | "already-granted" | "nothing-to-carry";
+}
+
+/**
+ * Grant a paid-leave carry-over to ONE employee. Shared by the admin API button
+ * and scripts/grant-carryover.ts. Measures unused at the fromYear year-end under
+ * the employee's regional policy, carries min(capDays, unused), moves it via the
+ * LeaveBalance adjustment and records a LeaveCarryover row. Idempotent: a second
+ * grant for the same (employee, type, from, to) is a no-op ("already-granted").
+ */
+export async function grantEmployeeCarryover(opts: {
+  employeeId: string;
+  fromYear: number;
+  toYear?: number;
+  capDays: number;
+  grantedBy?: string;
+  window?: CarryoverWindow;
+}): Promise<EmployeeGrantResult> {
+  const grantedBy = opts.grantedBy ?? "carryover-grant";
+  const window = opts.window ?? q1Window(opts.fromYear, opts.toYear);
+  const { fromYear, toYear } = window;
+
+  const emp = await db.employee.findUnique({
+    where: { id: opts.employeeId },
+    select: { id: true, startDate: true, user: { select: { name: true, regionId: true } } },
+  });
+  if (!emp) throw new Error("Employee not found");
+
+  const policies = await policiesForRegion(emp.user.regionId);
+  const policy = policies[CARRYOVER_TYPE];
+
+  const existing = await db.leaveCarryover.findUnique({
+    where: { employeeId_leaveType_fromYear_toYear: { employeeId: emp.id, leaveType: CARRYOVER_TYPE, fromYear, toYear } },
+  });
+  if (existing) {
+    return { employeeId: emp.id, name: emp.user.name, fromYear, toYear, unused: 0, carried: existing.days, window, status: "already-granted" };
+  }
+
+  const fromRow = await db.leaveBalance.findUnique({
+    where: { employeeId_leaveType_year: { employeeId: emp.id, leaveType: CARRYOVER_TYPE, year: fromYear } },
+  });
+  const asOf = utcDate(fromYear, 11, 31);
+  const ent = computeEntitlement(
+    CARRYOVER_TYPE,
+    emp.startDate,
+    { usedDays: fromRow?.usedDays ?? 0, pendingDays: fromRow?.pendingDays ?? 0, adjustmentDays: fromRow?.adjustmentDays ?? 0 },
+    asOf,
+    policy,
+  );
+  const unused = round2(ent.availableDays);
+  const carried = round2(Math.min(opts.capDays, Math.max(0, unused)));
+
+  if (carried <= 0) {
+    return { employeeId: emp.id, name: emp.user.name, fromYear, toYear, unused, carried: 0, window, status: "nothing-to-carry" };
+  }
+
+  await db.$transaction(async (tx) => {
+    await tx.leaveBalance.upsert({
+      where: { employeeId_leaveType_year: { employeeId: emp.id, leaveType: CARRYOVER_TYPE, year: fromYear } },
+      create: { employeeId: emp.id, leaveType: CARRYOVER_TYPE, year: fromYear, adjustmentDays: -carried },
+      update: { adjustmentDays: { decrement: carried } },
+    });
+    await tx.leaveBalance.upsert({
+      where: { employeeId_leaveType_year: { employeeId: emp.id, leaveType: CARRYOVER_TYPE, year: toYear } },
+      create: { employeeId: emp.id, leaveType: CARRYOVER_TYPE, year: toYear, adjustmentDays: carried },
+      update: { adjustmentDays: { increment: carried } },
+    });
+    await tx.leaveCarryover.create({
+      data: {
+        employeeId: emp.id,
+        leaveType: CARRYOVER_TYPE,
+        fromYear,
+        toYear,
+        days: carried,
+        windowStart: window.windowStart,
+        windowEnd: window.windowEnd,
+        bookingDeadline: window.bookingDeadline,
+        grantedBy,
+      },
+    });
+  });
+
+  return { employeeId: emp.id, name: emp.user.name, fromYear, toYear, unused, carried, window, status: "granted" };
+}

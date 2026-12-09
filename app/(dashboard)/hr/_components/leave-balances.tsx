@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { Pencil, Search } from "lucide-react";
+import { Pencil, Search, CalendarPlus } from "lucide-react";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -73,6 +73,11 @@ export function LeaveBalances() {
   const [newTotal, setNewTotal] = React.useState("");
   const [reason, setReason] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+
+  // Carry-forward (Super Admin): move up to 5 unused paid-vacation days into next
+  // year's Q1. The server caps at 5 and at the employee's actual balance.
+  const [carryTarget, setCarryTarget] = React.useState<Balance | null>(null);
+  const [carrying, setCarrying] = React.useState(false);
 
   async function load() {
     setLoading(true);
@@ -155,6 +160,25 @@ export function LeaveBalances() {
     } else {
       const d = await res.json();
       toast({ title: "Error", description: d.error, variant: "destructive" });
+    }
+  }
+
+  async function doCarry() {
+    if (!carryTarget) return;
+    setCarrying(true);
+    const res = await fetch("/api/hr/leave/carryover", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ employeeId: carryTarget.employeeId, fromYear: carryTarget.year, days: 5 }),
+    });
+    setCarrying(false);
+    const d = await res.json().catch(() => ({}));
+    if (res.ok) {
+      toast({ title: "Carry forward", description: d.message });
+      setCarryTarget(null);
+      load();
+    } else {
+      toast({ title: "Error", description: d.error ?? "Could not carry forward", variant: "destructive" });
     }
   }
 
@@ -315,17 +339,33 @@ export function LeaveBalances() {
                         manager reads this screen but does not write to it.
                         The cell stays so the columns keep their widths. */}
                     <TableCell>
-                      {canEdit && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 w-7 p-0"
-                          onClick={() => openEdit(b)}
-                          title="Adjust this balance"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
+                      <div className="flex items-center justify-end gap-0.5">
+                        {/* Carry forward up to 5 unused paid-vacation days into
+                            next year's Q1. Super Admin only, paid vacation only,
+                            and only when there is a balance to carry. */}
+                        {canEdit && b.leaveType === "VACATION_PAID" && b.tracksBalance && b.availableDays > 0 && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 w-7 p-0 text-slate-400 hover:text-[#1E3A5F] dark:hover:text-sky-400"
+                            onClick={() => setCarryTarget(b)}
+                            title={`Carry up to 5 days forward to ${b.year + 1} (Q1)`}
+                          >
+                            <CalendarPlus className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        {canEdit && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 w-7 p-0"
+                            onClick={() => openEdit(b)}
+                            title="Adjust this balance"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -401,6 +441,39 @@ export function LeaveBalances() {
               {saving ? "Saving…" : "Save Changes"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Carry-forward confirm */}
+      <Dialog open={!!carryTarget} onOpenChange={(o) => !o && setCarryTarget(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Carry leave forward</DialogTitle>
+          </DialogHeader>
+          {carryTarget && (
+            <div className="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+              <p>
+                Carry up to{" "}
+                <strong>{Math.min(5, carryTarget.availableDays)} day{Math.min(5, carryTarget.availableDays) === 1 ? "" : "s"}</strong>{" "}
+                of unused paid vacation for{" "}
+                <strong>{carryTarget.employee.user.name}</strong> from{" "}
+                <strong>{carryTarget.year}</strong> into <strong>{carryTarget.year + 1}</strong>.
+              </p>
+              <p className="rounded-md bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 p-2.5 text-xs">
+                They can use these days only in the <strong>first quarter of {carryTarget.year + 1}</strong>{" "}
+                (1 Jan – 31 Mar). Anything not booked by 31 Mar is removed automatically.
+                The maximum carried is 5 days, limited to their actual balance.
+              </p>
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="outline" onClick={() => setCarryTarget(null)} disabled={carrying}>
+              Cancel
+            </Button>
+            <Button onClick={doCarry} disabled={carrying} className="bg-[#1E3A5F] hover:bg-[#1E3A5F]/90">
+              {carrying ? "Carrying…" : "Carry forward"}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
