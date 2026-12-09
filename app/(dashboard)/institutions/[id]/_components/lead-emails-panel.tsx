@@ -208,8 +208,8 @@ export function LeadEmailsPanel({ institutionId, canWrite }: { institutionId: st
         <div className="space-y-1 leading-relaxed">
           <p>
             Send a student one automatic email when their record reaches a chosen stage for this client.
-            It is sent from the student’s assigned counsellor’s own Illume mailbox (replies go to them),
-            carries an unsubscribe link, and is <strong>never</strong> sent to a student marked “do not contact”.
+            The email goes out from Illume, carries an unsubscribe link, and is <strong>never</strong> sent to a
+            student marked “do not contact”.
           </p>
           <p>
             Pick <strong>Marketing</strong> only for promotional content — it is sent solely to students who agreed

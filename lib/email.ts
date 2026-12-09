@@ -28,13 +28,6 @@ export async function safeSend(opts: {
   subject: string;
   html: string;
   attachments?: Array<{ name: string; content: string }>;
-  /** Where replies should go. The envelope sender stays the authenticated
-   *  Brevo domain (deliverability); only the Reply-To header changes. */
-  replyTo?: string;
-  /** Override the display NAME only (not the address) — e.g. show the student's
-   *  counsellor as the sender while the mail still leaves from the Illume
-   *  sending domain. */
-  senderName?: string;
 }): Promise<boolean> {
   if (!BREVO_API_KEY) {
     console.log(`[email] Skipped (no BREVO_API_KEY) — to: ${opts.to}, subject: ${opts.subject}`);
@@ -45,12 +38,11 @@ export async function safeSend(opts: {
     const toArr = Array.isArray(opts.to) ? opts.to : [opts.to];
     for (const recipient of toArr) {
       const payload: Record<string, unknown> = {
-        sender: { name: opts.senderName ?? FROM_NAME, email: FROM_EMAIL },
+        sender: { name: FROM_NAME, email: FROM_EMAIL },
         to: [{ email: recipient }],
         subject: opts.subject,
         htmlContent: opts.html,
       };
-      if (opts.replyTo) payload.replyTo = { email: opts.replyTo };
       if (opts.attachments?.length) {
         payload.attachment = opts.attachments.map((a) => ({
           name: a.name,
@@ -212,18 +204,7 @@ export function ctaButton(text: string, href: string, color = NAVY) {
  * not the app. It is publicly reachable — proxy.ts's matcher excludes image
  * extensions, so an anonymous fetch from an inbox returns 200.
  */
-export function wrapEmail(
-  title: string,
-  body: string,
-  preheader?: string,
-  /**
-   * The small grey line under the copyright. `undefined` keeps the default
-   * "automated message — do not reply"; a string replaces it; `null` omits it
-   * entirely — used by mail sent AS a real person's mailbox (a workflow email
-   * from the student's counsellor), where "do not reply" would be wrong.
-   */
-  footerNote?: string | null,
-): string {
+export function wrapEmail(title: string, body: string, preheader?: string): string {
   const logoUrl = `${BASE_URL}/logo.png`;
   const year = new Date().getFullYear();
 
@@ -284,13 +265,9 @@ export function wrapEmail(
               <p style="color:${MUTED};font-size:12px;line-height:1.6;margin:0;">
                 &copy; ${year} Illume Student Advisory Services
               </p>
-              ${
-                footerNote === null
-                  ? ""
-                  : `<p style="color:#94A3B8;font-size:11px;line-height:1.6;margin:6px 0 0;">
-                ${escapeHtml(footerNote ?? "This is an automated message — please do not reply to this address.")}
-              </p>`
-              }
+              <p style="color:#94A3B8;font-size:11px;line-height:1.6;margin:6px 0 0;">
+                This is an automated message — please do not reply to this address.
+              </p>
             </td>
           </tr>
 

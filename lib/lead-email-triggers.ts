@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import { db } from "@/lib/db";
 import { safeSend, wrapEmail, escapeHtml } from "@/lib/email";
-import { isGraphConfigured, canSendAs, sendAsUser } from "@/lib/graph-mailer";
 import { stageLabel } from "@/lib/lead-pipeline";
 import { displayName } from "@/lib/person-name";
 import type { LeadStage, LeadEmailTrigger } from "@prisma/client";
@@ -116,21 +115,12 @@ function complianceFooter(v: TokenValues, leadId: string): string {
   </table>`;
 }
 
-/**
- * Build the full branded HTML for one workflow email. `footerNote` passes
- * straight to wrapEmail: `null` drops the "do not reply" line (used when the
- * mail is sent as the counsellor's own mailbox, where replies are welcome).
- */
-export function renderTriggerEmail(
-  trigger: LeadEmailTrigger,
-  v: TokenValues,
-  leadId: string,
-  footerNote?: string | null,
-): { subject: string; html: string } {
+/** Build the full branded HTML for one workflow email. */
+export function renderTriggerEmail(trigger: LeadEmailTrigger, v: TokenValues, leadId: string): { subject: string; html: string } {
   const subject = applyTokens(trigger.subject, v, { escape: false });
   const bodyHtml = applyTokens(trigger.bodyHtml, v, { escape: true });
   const inner = `${bodyHtml}${complianceFooter(v, leadId)}`;
-  return { subject, html: wrapEmail(subject || "A message from Illume", inner, subject, footerNote) };
+  return { subject, html: wrapEmail(subject || "A message from Illume", inner, subject) };
 }
 
 // ─── The trigger runner ──────────────────────────────────────────────────────
@@ -161,10 +151,6 @@ export async function fireLeadStageEmail(
         marketingConsent: true,
         doNotContact: true,
         institution: { select: { name: true } },
-        // The sender: a workflow email goes out AS the student's own counsellor
-        // (their M365 mailbox), per IT's requirement. We fall back to the system
-        // pipe when the ICR has no tenant mailbox or Graph is not configured.
-        assignedICR: { select: { name: true, email: true } },
       },
     });
     if (!lead || !lead.institutionId) return { fired: false, reason: "no-institution" };
@@ -218,46 +204,12 @@ export async function fireLeadStageEmail(
       institution: lead.institution?.name ?? "",
       stage: stageLabel(stage),
     };
+    const { subject, html } = renderTriggerEmail(trigger, v, lead.id);
+    const ok = await safeSend({ to: lead.email, subject, html });
 
-    const icrEmail = lead.assignedICR?.email ?? null;
-    const icrName = lead.assignedICR?.name ?? null;
-
-    let ok = false;
-    let via = "system";
-    let subject = "";
-
-    if (isGraphConfigured() && canSendAs(icrEmail)) {
-      // Preferred path: send AS the counsellor's own M365 mailbox. No "do not
-      // reply" line — replies land in their inbox, which is the point.
-      const note = `You can reply to this email to reach ${icrName ?? "your Illume counsellor"} directly.`;
-      const rendered = renderTriggerEmail(trigger, v, lead.id, note);
-      subject = rendered.subject;
-      const r = await sendAsUser({ fromUser: icrEmail as string, to: lead.email, subject, html: rendered.html });
-      ok = r.ok;
-      via = "graph";
-      if (!ok) {
-        // Graph hiccup — fall back to the system pipe so the student still hears,
-        // still shown as the counsellor with replies routed to them.
-        const fb = renderTriggerEmail(trigger, v, lead.id);
-        ok = await safeSend({ to: lead.email, subject: fb.subject, html: fb.html, replyTo: icrEmail ?? undefined, senderName: icrName ?? undefined });
-        via = "system-fallback";
-      }
-    } else {
-      // No Graph, or the ICR has no tenant mailbox: system pipe, but still carry
-      // the counsellor's name and route replies to them where we have an address.
-      const rendered = renderTriggerEmail(trigger, v, lead.id);
-      subject = rendered.subject;
-      ok = await safeSend({ to: lead.email, subject, html: rendered.html, replyTo: icrEmail ?? undefined, senderName: icrName ?? undefined });
-      via = "system";
-    }
-
-    await log(
-      ok ? "SENT" : "FAILED",
-      ok ? `via ${via}${icrEmail ? ` as ${icrEmail}` : ""}` : "Provider did not accept the message",
-    );
+    await log(ok ? "SENT" : "FAILED", ok ? null : "Provider did not accept the message");
 
     // Put it on the student's own timeline so a rep sees the email went out.
-    const fromDesc = via === "graph" && icrEmail ? ` from ${icrEmail}` : "";
     await db.leadActivity
       .create({
         data: {
@@ -266,9 +218,9 @@ export async function fireLeadStageEmail(
           kind: "SYSTEM",
           type: ok ? "WORKFLOW_EMAIL_SENT" : "WORKFLOW_EMAIL_FAILED",
           description: ok
-            ? `Automated email "${trigger.name}" sent to ${lead.email}${fromDesc}`
+            ? `Automated email "${trigger.name}" sent to ${lead.email}`
             : `Automated email "${trigger.name}" could not be sent to ${lead.email}`,
-          metadata: { triggerId: trigger.id, stage, subject, via },
+          metadata: { triggerId: trigger.id, stage, subject },
         },
       })
       .catch(() => {});
