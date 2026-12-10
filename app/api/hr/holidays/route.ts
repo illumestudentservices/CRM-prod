@@ -18,6 +18,9 @@ const createHolidaySchema = z.object({
   description: z.string().optional().nullable(),
   regionId: z.string().min(1).optional().nullable(),
   isGlobal: z.boolean().default(false),
+  // A half working day (24 Dec, 31 Dec…): leave on it is charged 0.5 and a full
+  // day off cannot be taken. Default false = a normal full-day holiday.
+  halfDay: z.boolean().default(false),
 });
 
 // ─── GET /api/hr/holidays ──────────────────────────────────────────────────────
@@ -124,6 +127,7 @@ export async function POST(req: NextRequest) {
         description: data.description ?? null,
         regionId: data.regionId ?? null,
         isGlobal: data.isGlobal,
+        halfDay: data.halfDay,
         createdById: session.user.id,
       },
       include: { region: { select: { id: true, name: true } } },
@@ -139,6 +143,7 @@ export async function POST(req: NextRequest) {
       description: data.description ?? null,
       regionId: data.regionId ?? null,
       isGlobal: data.isGlobal,
+      halfDay: data.halfDay,
       createdById: session.user.id,
     })),
   });

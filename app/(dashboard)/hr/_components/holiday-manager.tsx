@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
@@ -20,6 +21,7 @@ interface Holiday {
   date: string;
   description: string | null;
   isGlobal: boolean;
+  halfDay: boolean;
   regionId: string | null;
   region: { id: string; name: string } | null;
 }
@@ -61,6 +63,7 @@ export function HolidayManager({ isHR }: Props) {
   const [endDate, setEndDate] = useState("");
   const [description, setDescription] = useState("");
   const [regionId, setRegionId] = useState<string>("global");
+  const [halfDay, setHalfDay] = useState(false);
 
   const loadHolidays = useCallback(async () => {
     setLoading(true);
@@ -103,6 +106,7 @@ export function HolidayManager({ isHR }: Props) {
           description: description || null,
           regionId: regionId === "global" ? null : regionId,
           isGlobal: regionId === "global",
+          halfDay,
         }),
       });
       const json = await res.json();
@@ -116,7 +120,7 @@ export function HolidayManager({ isHR }: Props) {
         description: count > 1 ? `${name}: ${count} days added.` : `${name} has been added.`,
       });
       setShowAdd(false);
-      setName(""); setDate(""); setEndDate(""); setDescription(""); setRegionId("global");
+      setName(""); setDate(""); setEndDate(""); setDescription(""); setRegionId("global"); setHalfDay(false);
       loadHolidays();
     } finally {
       setSubmitting(false);
@@ -297,6 +301,15 @@ export function HolidayManager({ isHR }: Props) {
                 placeholder="Brief description"
               />
             </div>
+            <label className="flex items-start gap-2.5 cursor-pointer rounded-md border p-3">
+              <Checkbox checked={halfDay} onCheckedChange={(v) => setHalfDay(v === true)} className="mt-0.5" />
+              <span className="text-sm">
+                Half day
+                <span className="block text-xs text-muted-foreground">
+                  The office is open half the day (e.g. 24 Dec, 31 Dec). Leave on this day is charged as 0.5 — staff cannot take a full day off.
+                </span>
+              </span>
+            </label>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
@@ -343,6 +356,11 @@ function HolidayRow({
         </div>
       </div>
       <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+        {holiday.halfDay && (
+          <Badge variant="outline" className="gap-1 border-amber-300 text-amber-700 dark:border-amber-500/40 dark:text-amber-300">
+            Half day
+          </Badge>
+        )}
         {holiday.isGlobal ? (
           <Badge variant="secondary" className="gap-1">
             <Globe className="h-3 w-3" /> Global

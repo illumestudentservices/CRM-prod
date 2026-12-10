@@ -43,18 +43,31 @@ const fmtDate = (d: Date) =>
  * Dates are compared in UTC — using local-time getDay() shifted the day
  * boundary for anyone west of UTC and could misclassify which days are weekend.
  */
-function calcWorkingDays(start: Date, end: Date, holidays: Date[]): number {
-  const holidaySet = new Set(
-    holidays.map((h) => startOfDayUTC(h).toISOString().slice(0, 10))
-  );
+function calcWorkingDays(
+  start: Date,
+  end: Date,
+  holidays: { date: Date; halfDay: boolean }[]
+): number {
+  // A full holiday removes the whole day; a half-day holiday (24 Dec, 31 Dec…)
+  // leaves the office open half the day, so it is charged 0.5. If a date somehow
+  // has both, the full holiday wins — the more generous, established behaviour.
+  const fullHoliday = new Set<string>();
+  const halfHoliday = new Set<string>();
+  for (const h of holidays) {
+    const key = startOfDayUTC(h.date).toISOString().slice(0, 10);
+    if (h.halfDay) halfHoliday.add(key);
+    else fullHoliday.add(key);
+  }
   let count = 0;
   const cur = startOfDayUTC(start);
   const last = startOfDayUTC(end);
   while (cur <= last) {
     const day = cur.getUTCDay();
     const isWeekend = day === 0 || day === 6;
-    const isHoliday = holidaySet.has(cur.toISOString().slice(0, 10));
-    if (!isWeekend && !isHoliday) count++;
+    const key = cur.toISOString().slice(0, 10);
+    if (!isWeekend && !fullHoliday.has(key)) {
+      count += halfHoliday.has(key) ? 0.5 : 1;
+    }
     cur.setUTCDate(cur.getUTCDate() + 1);
   }
   return count;
@@ -246,10 +259,10 @@ export async function POST(req: NextRequest) {
       date: { gte: startOfDayUTC(data.startDate), lte: startOfDayUTC(data.endDate) },
       OR: [{ isGlobal: true }, { regionId: employee.user.regionId ?? undefined }],
     },
-    select: { date: true },
+    select: { date: true, halfDay: true },
   });
 
-  const days = calcWorkingDays(data.startDate, data.endDate, holidayRows.map((h) => h.date));
+  const days = calcWorkingDays(data.startDate, data.endDate, holidayRows);
 
   if (days <= 0) {
     return NextResponse.json(

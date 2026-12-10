@@ -3590,6 +3590,11 @@ model Holiday {
   regionId    String?
   region      Region?  @relation(fields: [regionId], references: [id])
   isGlobal    Boolean  @default(false)
+  /// A half working day (e.g. 24 Dec, 31 Dec): the office is open only half the
+  /// day, so leave booked on this date is charged 0.5 instead of a full day, and
+  /// a full day cannot be taken. A normal (full) holiday removes the whole day
+  /// from the charge. See calcWorkingDays in app/api/hr/leave/route.ts.
+  halfDay     Boolean  @default(false)
   createdById String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

@@ -279,7 +279,7 @@ export function LeaveSection({
             </div>
             {calcWeekdays() > 0 && (
               <p className="text-sm text-muted-foreground">
-                {calcWeekdays()} working day(s), less any public holiday in your region
+                {calcWeekdays()} working day(s), less public holidays and half-days (e.g. 24 & 31 Dec) in your region
               </p>
             )}
             <div className="space-y-2">

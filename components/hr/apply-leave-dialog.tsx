@@ -101,9 +101,12 @@ export function ApplyLeaveDialog({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error ?? "Could not submit the request");
+      // Use the server's charged figure, not the preview: it accounts for public
+      // holidays and half-days (24 & 31 Dec), which the preview cannot subtract.
+      const charged = typeof data?.request?.days === "number" ? data.request.days : days;
       toast({
         title: "Leave requested",
-        description: `${days} working day${days === 1 ? "" : "s"} sent for approval.`,
+        description: `${charged} working day${charged === 1 ? "" : "s"} sent for approval.`,
       });
       setOpen(false);
       setForm({ leaveType: balances[0]?.leaveType ?? "VACATION_PAID", startDate: "", endDate: "", reason: "" });
@@ -163,6 +166,9 @@ export function ApplyLeaveDialog({
                 {days} working day{days === 1 ? "" : "s"}
                 {chosen ? ` · ${chosen.availableDays}d available` : ""}
                 {overBalance ? " — more than you have left" : ""}
+                <span className="block text-xs text-muted-foreground">
+                  Public holidays and half-days (e.g. 24 &amp; 31 Dec) are applied when you submit.
+                </span>
               </p>
             )}
 
